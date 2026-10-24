@@ -402,7 +402,8 @@ low-level `client.realtime.sideband.connect(...)`) joins its
 JSON control/delegation channel at `/v1/live/{call_id}` with the current ChatGPT
 OAuth account. This transport is used for client-managed delegation events and
 context appends. The SDK intentionally does not expose the unrelated API-key
-Voice v2 WebSocket surface.
+Voice v2 conversation WebSocket surface. It separately exposes the verified
+transcription-only primary socket described below.
 
 ---
 
@@ -410,8 +411,10 @@ Voice v2 WebSocket surface.
 
 These OpenAI-shaped resources deliberately use different upstreams. Embeddings
 remain an OpenAI Platform call and consume the associated developer-account
-quota. Batch transcription uses the authenticated ChatGPT backend and does not
-require a developer API key.
+quota. Legacy batch transcription uses the authenticated ChatGPT backend but
+returned HTTP 403 in current live tests. The transcription-only Realtime socket
+accepts ChatGPT OAuth without a developer API key; its quota/billing attribution
+is not established.
 
 ### `POST /v1/embeddings`
 
@@ -437,12 +440,25 @@ subscription.
 
 **SDK method**: `client.audio.transcriptions.create(...)`
 
-**Status**: Supported for non-streaming ChatGPT batch transcription. The SDK
+**Status**: Legacy adapter present, but live tests with WebM and WAV returned
+HTTP 403 HTML on October 24, 2026. This is not proof of permanent removal. The SDK
 uploads multipart audio with the OAuth bearer and `ChatGPT-Account-ID`, and
 supports the `model`, `language`, `prompt`, `temperature`, and `json`/`text`
 response options used by Codex Agent. Streaming, timestamps, speaker references,
 chunking, SRT, and VTT are rejected locally rather than falling back to a
 billable Platform endpoint.
+
+### `WSS /v1/realtime?intent=transcription` (api.openai.com)
+
+**SDK method**: `client.realtime.connect(intent="transcription", timeout=...)`
+
+**Status**: Verified October 24, 2026 with a ChatGPT OAuth bearer, no API key.
+`session.update` with type `transcription`, PCM16LE mono 24 kHz,
+`gpt-4o-mini-transcribe`, and `turn_detection: null` accepted synthetic speech and
+returned the correct `conversation.item.input_audio_transcription.completed` text.
+The ChatGPT backend URL `/backend-api/codex/realtime?intent=transcription` instead
+returned HTTP 403. Subscription coverage and quota/billing attribution remain
+unverified; successful OAuth authentication alone does not establish either.
 
 ### `POST /backend-api/codex/images/generations`
 

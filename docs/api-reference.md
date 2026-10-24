@@ -250,7 +250,8 @@ content and a MIME type.
 Required: `file`, `model`. Supported optional backend parameters are `language`,
 `prompt`, `response_format` (`json` or `text`), `temperature`, `extra_headers`,
 `extra_query`, `extra_body`, and `timeout`. Returns typed `Transcription` for
-JSON or `str` for text.
+JSON or `str` for text. The legacy batch route returned HTTP 403 in live tests
+on October 24, 2026; prefer the verified transcription WebSocket below.
 
 The OpenAI-compatible signature rejects unsupported `chunking_strategy`,
 `include`, `known_speaker_names`, `known_speaker_references`, `stream`, and
@@ -271,6 +272,7 @@ Platform quota rather than the ChatGPT subscription.
 
 | Method | Parameters | Returns |
 | --- | --- | --- |
+| `client.realtime.connect(...)` | `intent="transcription"`, optional `timeout` | context manager yielding a JSON `RealtimeConnection` |
 | `client.live.create(...)` | official `session`, `transport`; standard request extensions | `LiveCreateResponse` with `session.id` and `transport.sdp` |
 | `client.live.sideband.connect(...)` | official sideband keywords including `session_id`, `graceful_close`, request/socket/retry options | lazy `LiveSidebandConnectionManager` context manager |
 | `client.realtime.calls.create_v3(...)` | `sdp`, `session`, optional `session_id`, `thread_id`, transport extensions | typed `RealtimeCallResponse` |
@@ -284,11 +286,11 @@ apply `response.transport.sdp`, then attach with
 adapter presents the backend call ID as the Live session ID. The connection is
 iterable and yields forward-compatible `LiveEvent` objects with attribute
 access. The public primary `client.live.connect()` transport raises an explicit
-unsupported error because ChatGPT OAuth currently exposes only WebRTC plus an
-attached sideband.
+unsupported error. This is distinct from the transcription-only primary
+`client.realtime.connect(intent="transcription")` socket, verified with OAuth
+on October 24, 2026. Its quota/billing attribution is not established.
 
-`create_v3()` requires the effective model to be `gpt-live-1-codex` or
-`gpt-live-1-boulder-alpha`, removes any caller-supplied session ID, generates
+`create_v3()` forwards the requested model and explicit correlation IDs, generates
 required backend correlation IDs when omitted, and applies the current Codex v3
 intent/architecture. The result exposes `answer_sdp`, `call_id`, raw `session`,
 and original response text. The sideband connection joins that call over
@@ -768,3 +770,25 @@ validation errors according to the boundary.
   mutations.
 - Commercial/admin, attestation, reporting, telemetry, analytics, beacon, and
   personal-access-token surfaces are outside the public SDK API.
+
+### Transcription-only OAuth WebSocket
+
+```python
+client.authenticate(interactive=False)
+with client.realtime.connect(intent="transcription", timeout=10) as connection:
+    connection.send({"type": "session.update", "session": {
+        "type": "transcription", "audio": {"input": {
+            "format": {"type": "audio/pcm", "rate": 24000},
+            "transcription": {"model": "gpt-4o-mini-transcribe", "language": "fr"},
+            "turn_detection": None,
+        }},
+    }})
+    # Wait for session.updated (handle error events), then send base64 PCM16LE
+    # mono chunks as input_audio_buffer.append and input_audio_buffer.commit.
+    # Receive conversation.item.input_audio_transcription.completed.
+```
+
+This synchronous raw-event surface has no automatic retry/replay, generated
+assistant response, tools, or output audio. Set a bounded socket timeout and an
+application-level total deadline. Context exit closes the socket even on failure.
+Only `intent="transcription"` is supported; model/session events remain caller-owned.

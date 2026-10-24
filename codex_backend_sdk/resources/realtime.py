@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from contextlib import contextmanager
 import threading
 import urllib.parse
 import uuid
@@ -31,6 +32,38 @@ class Realtime:
         self._client = client
         self.calls = RealtimeCalls(client)
         self.sideband = RealtimeSideband(client)
+
+
+    @contextmanager
+    def connect(self, *, intent: str, timeout: Optional[float] = None):
+        """Open a transcription-only primary WebSocket with ChatGPT OAuth.
+
+        Events are JSON dictionaries sent/received with ``send``/``recv``.
+        There is no automatic retry or audio replay. Availability and usage
+        attribution depend on the backend; subscription coverage is not implied.
+        """
+        if intent != "transcription":
+            raise CodexBackendUnsupportedParameterError(
+                "Only intent='transcription' is supported by the OAuth primary socket."
+            )
+        store = self._client._store
+        if store is None or not store.access_token:
+            raise RuntimeError("Realtime transcription requires ChatGPT OAuth authentication.")
+        headers = {
+            "Authorization": f"Bearer {store.access_token}",
+            "originator": "codex_cli_rs",
+            "x-session-id": str(uuid.uuid4()),
+        }
+        if store.account_id:
+            headers["ChatGPT-Account-ID"] = store.account_id
+        socket = websocket.create_connection(
+            "wss://api.openai.com/v1/realtime?intent=transcription",
+            header=headers,
+            timeout=self._client._timeout if timeout is None else timeout,
+            redirect_limit=0,
+        )
+        with RealtimeConnection(socket) as connection:
+            yield connection
 
 
 class Live:
@@ -114,8 +147,8 @@ class Live:
         )
 
 
-class RealtimeSidebandConnection:
-    """JSON transport joined to an existing Realtime v3 WebRTC call."""
+class RealtimeConnection:
+    """Synchronous JSON event transport with deterministic socket cleanup."""
 
     def __init__(self, socket: Any, *, graceful_close: bool = False) -> None:
         self._socket = socket
@@ -125,20 +158,20 @@ class RealtimeSidebandConnection:
 
     def send(self, event: Any) -> None:
         if self.closed:
-            raise RuntimeError("Realtime sideband connection is closed.")
+            raise RuntimeError("Realtime connection is closed.")
         payload = json.dumps(_jsonable(event), ensure_ascii=False)
         with self._send_lock:
             self._socket.send(payload)
 
     def recv(self) -> dict[str, Any]:
         if self.closed:
-            raise RuntimeError("Realtime sideband connection is closed.")
+            raise RuntimeError("Realtime connection is closed.")
         payload = self._socket.recv()
         if isinstance(payload, bytes):
             payload = payload.decode("utf-8")
         event = json.loads(payload)
         if not isinstance(event, dict):
-            raise TypeError("Expected a Realtime sideband event to be a JSON object.")
+            raise TypeError("Expected a Realtime event to be a JSON object.")
         return event
 
     def close(self) -> None:
@@ -159,11 +192,15 @@ class RealtimeSidebandConnection:
             except (IndexError, StopIteration):
                 return
 
-    def __enter__(self) -> "RealtimeSidebandConnection":
+    def __enter__(self) -> "RealtimeConnection":
         return self
 
     def __exit__(self, *_: Any) -> None:
         self.close()
+
+
+class RealtimeSidebandConnection(RealtimeConnection):
+    """JSON transport joined to an existing Realtime v3 WebRTC call."""
 
 
 class LiveSidebandConnection(RealtimeSidebandConnection):

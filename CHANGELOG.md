@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.5.9] - 2026-10-24
+
+### Added
+- OAuth transcription-only primary Realtime WebSocket with JSON events,
+  context-managed cleanup, bounded socket timeout, and no automatic audio replay.
+  Verified with synthetic PCM16LE mono 24 kHz speech, no developer API key.
+
+### Documentation
+- Distinguish verified Realtime transcription from the legacy batch route's
+  current HTTP 403 responses; OAuth success does not establish quota coverage.
+
 ## [0.5.8] - 2026-10-22
 
 ### Added

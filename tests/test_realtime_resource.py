@@ -279,3 +279,37 @@ def test_realtime_call_response_requires_valid_location():
         assert "does not contain a valid call id" in str(exc)
     else:
         raise AssertionError("Expected invalid Location to fail")
+
+
+def test_primary_transcription_socket_uses_oauth_and_closes_on_failure(monkeypatch):
+    client = FakeRealtimeClient()
+    socket = FakeWebSocket([json.dumps({"type": "session.created"})])
+    captured = {}
+    def connect(url, **kwargs):
+        captured.update(url=url, **kwargs)
+        return socket
+    monkeypatch.setattr("codex_backend_sdk.resources.realtime.websocket.create_connection", connect)
+    with pytest.raises(ValueError, match="consumer"):
+        with client.realtime.connect(intent="transcription", timeout=12) as connection:
+            assert connection.recv() == {"type": "session.created"}
+            connection.send({"type": "input_audio_buffer.commit"})
+            raise ValueError("consumer")
+    assert captured["url"] == "wss://api.openai.com/v1/realtime?intent=transcription"
+    assert captured["header"]["Authorization"] == "Bearer chatgpt-token"
+    assert captured["header"]["ChatGPT-Account-ID"] == "account-id"
+    assert captured["header"]["x-session-id"]
+    assert captured["timeout"] == 12
+    assert captured["redirect_limit"] == 0
+    assert json.loads(socket.sent[0]) == {"type": "input_audio_buffer.commit"}
+    assert socket.closed
+
+
+def test_primary_socket_rejects_other_intents_and_missing_oauth():
+    client = FakeRealtimeClient()
+    with pytest.raises(NotImplementedError):
+        with client.realtime.connect(intent="realtime"):
+            pass
+    client._store = None
+    with pytest.raises(RuntimeError, match="ChatGPT OAuth"):
+        with client.realtime.connect(intent="transcription"):
+            pass

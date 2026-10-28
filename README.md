@@ -654,11 +654,14 @@ explicit network mutation and clears local credentials only after success.
 
 ## Development
 
+In the shared suite, activate `../.venv` and use the workspace installer instead
+of reinstalling this member alone. Standalone development can use any environment.
+
 ```bash
-uv sync --extra dev
-uv run pytest -q
-uv run python -m compileall -q codex_backend_sdk
-uv build
+python -m pip install -e ".[dev]"
+python -m pytest -q
+python -m compileall -q codex_backend_sdk
+python -m build
 ```
 
 Live probes are intentionally kept separate from the deterministic test suite:

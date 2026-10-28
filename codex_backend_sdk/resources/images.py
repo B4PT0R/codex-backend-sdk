@@ -40,6 +40,7 @@ class Images:
         partial_images: Any = _UNSET,
         quality: Any = _UNSET,
         response_format: Any = _UNSET,
+        safety_identifier: Any = _UNSET,
         size: Any = _UNSET,
         stream: Any = _UNSET,
         style: Any = _UNSET,
@@ -73,10 +74,11 @@ class Images:
             raise CodexBackendUnsupportedParameterError(
                 "The Codex image backend does not expose configurable moderation."
             )
-        if _is_given(user) and user is not None:
-            raise CodexBackendUnsupportedParameterError(
-                "The Codex image backend does not expose the Platform `user` identifier."
-            )
+        for name, value in (("user", user), ("safety_identifier", safety_identifier)):
+            if _is_given(value) and value is not None:
+                raise CodexBackendUnsupportedParameterError(
+                    f"The Codex image backend does not expose the Platform `{name}` identifier."
+                )
 
         payload: dict[str, Any] = {"prompt": prompt, "model": model}
         _add_given(payload, "background", background)
@@ -110,6 +112,7 @@ class Images:
         partial_images: Any = _UNSET,
         quality: Any = _UNSET,
         response_format: Any = _UNSET,
+        safety_identifier: Any = _UNSET,
         size: Any = _UNSET,
         stream: Any = _UNSET,
         user: Any = _UNSET,
@@ -139,10 +142,11 @@ class Images:
             raise CodexBackendUnsupportedParameterError(
                 "`gpt-image-2` always processes Codex image inputs at high fidelity."
             )
-        if _is_given(user) and user is not None:
-            raise CodexBackendUnsupportedParameterError(
-                "The Codex image backend does not expose the Platform `user` identifier."
-            )
+        for name, value in (("user", user), ("safety_identifier", safety_identifier)):
+            if _is_given(value) and value is not None:
+                raise CodexBackendUnsupportedParameterError(
+                    f"The Codex image backend does not expose the Platform `{name}` identifier."
+                )
 
         normalized_images = [
             _normalize_image_reference(item, parameter="image") for item in images

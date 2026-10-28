@@ -4,7 +4,7 @@ import pytest
 
 from pydantic import BaseModel
 
-from codex_backend_sdk import OpenAI, ParsedResponse, Response
+from codex_backend_sdk import CodexBackendUnsupportedParameterError, OpenAI, ParsedResponse, Response
 from codex_backend_sdk.resources import models as models_resource
 
 
@@ -526,3 +526,17 @@ def test_http_cache_affinity_uses_final_body_key():
         input="Hi", prompt_cache_key="original", extra_body={"prompt_cache_key": "final"},
     )
     assert client.posts[0][3]["headers"] == {"session-id": "final"}
+
+
+@pytest.mark.parametrize("method", ["create", "parse"])
+@pytest.mark.parametrize("value", [["program"], [], None])
+def test_responses_access_programs_is_explicitly_unsupported(method, value):
+    client = FakeClient()
+    call = getattr(client.responses, method)
+    if value is not None:
+        with pytest.raises(CodexBackendUnsupportedParameterError, match="access_programs"):
+            call(input="hello", access_programs=value)
+        assert client.posts == []
+    else:
+        call(input="hello", access_programs=None)
+        assert "access_programs" not in client.posts[0][1]

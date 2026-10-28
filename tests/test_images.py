@@ -1,7 +1,7 @@
 import pytest
 from io import BytesIO
 
-from codex_backend_sdk import ImageResponse, OpenAI
+from codex_backend_sdk import CodexBackendUnsupportedParameterError, ImageResponse, OpenAI
 
 
 class FakeJSONResponse:
@@ -214,3 +214,20 @@ def test_images_generate_rejects_empty_required_fields(field):
 
     with pytest.raises(ValueError, match=field):
         client.images.generate(**arguments)
+
+
+@pytest.mark.parametrize("method", ["generate", "edit"])
+@pytest.mark.parametrize("value", ["user-123", "", None])
+def test_images_safety_identifier_is_explicitly_unsupported(method, value):
+    client = FakeImagesClient()
+    kwargs = {"prompt": "a blue robot", "safety_identifier": value}
+    if method == "edit":
+        kwargs["image"] = b"image"
+    call = getattr(client.images, method)
+    if value is not None:
+        with pytest.raises(CodexBackendUnsupportedParameterError, match="safety_identifier"):
+            call(**kwargs)
+        assert client.posts == []
+    else:
+        call(**kwargs)
+        assert "safety_identifier" not in client.posts[0][1]["body"]

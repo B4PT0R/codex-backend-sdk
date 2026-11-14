@@ -26,10 +26,12 @@ The package intentionally separates three kinds of API:
 pip install --upgrade codex-backend-sdk
 ```
 
-Version **0.5.8** aligns the SDK with Codex source commit `0eb98b4617`:
-WebSocket interruption, message replay fields, numeric reasoning efforts, and
-scoped installed-plugin pagination. See the [source audit](docs/codex-source-audit.md)
-for verified contracts and the separately inventoried, unsupported cloud gRPC
+Version **0.6.0** adds the native async client and full async resource tree. It
+retains the 0.5.9 OAuth Realtime transcription transport and the 0.5.8 alignment
+with Codex source commit `0eb98b4617`: WebSocket interruption, message replay
+fields, numeric reasoning efforts, and scoped installed-plugin pagination. See
+the [changelog](CHANGELOG.md) and [source audit](docs/codex-source-audit.md) for
+verified contracts and the separately inventoried, unsupported cloud gRPC
 transport.
 
 For an editable checkout:
@@ -58,6 +60,39 @@ print(response.output_text)
 `authenticate()` reuses existing Codex credentials when possible and otherwise
 opens the browser OAuth flow. Most examples below assume an authenticated
 `client` created this way.
+
+### Async quickstart
+
+`AsyncOpenAI` exposes the same resource tree with native `httpx` HTTP/SSE and
+`websockets` transports. Network operations, stream iteration, authentication,
+and cleanup are awaitable; no network call is delegated to a worker thread.
+
+```python
+from codex_backend_sdk import AsyncOpenAI
+
+async with AsyncOpenAI() as client:
+    await client.authenticate()
+    response = await client.responses.create(input="Explain quicksort briefly.")
+    print(response.output_text)
+```
+
+Streaming and reusable Responses WebSockets are async iterators:
+
+```python
+stream = await client.responses.create(input="Say hello.", stream=True)
+async with stream:
+    async for event in stream:
+        if event.type == "response.output_text.delta":
+            print(event.delta, end="")
+
+async with await client.responses.websocket.connect() as ws:
+    async for event in ws.create({
+        "input": [{"role": "user", "content": [
+            {"type": "input_text", "text": "Say hello again."}
+        ]}]
+    }):
+        print(event["type"])
+```
 
 ## Choose the right surface
 
@@ -157,7 +192,12 @@ connection reusable across sequential turns:
 
 ```python
 with client.responses.websocket.connect() as ws:
-    for event in ws.create({"model": "gpt-5.5", "input": "Say hello."}):
+    for event in ws.create({
+        "model": "gpt-5.5",
+        "input": [{"role": "user", "content": [
+            {"type": "input_text", "text": "Say hello."}
+        ]}],
+    }):
         if event.get("type") == "response.output_text.delta":
             print(event.get("delta", ""), end="")
 ```

@@ -17,7 +17,7 @@ Quickstart:
     print(response.output_text)
 """
 
-__version__ = "0.5.9"
+__version__ = "0.6.0"
 
 from .oauth import (
     DeviceCode,
@@ -28,6 +28,19 @@ from .oauth import (
     run_oauth_flow,
 )
 from .storage import load_tokens, save_tokens, TokenStore
+from ._async_client import AsyncCodexClient, AsyncOpenAI
+from ._async_streaming import AsyncResponseEventStream
+from .async_resources.responses_websocket import AsyncResponsesWebSocketConnection
+from .async_resources.realtime import (
+    AsyncLiveSidebandConnection,
+    AsyncLiveSidebandConnectionManager,
+    AsyncRealtimeConnection,
+    AsyncRealtimeSidebandConnection,
+)
+from .async_resources.remote_control import (
+    AsyncRemoteControlConnection,
+    AsyncRemoteControlDesktop,
+)
 from .resources.remote_control import (
     RemoteControlClient,
     RemoteControlClientPage,
@@ -90,6 +103,16 @@ from .codex_client import (
 )
 
 __all__ = [
+    "AsyncCodexClient",
+    "AsyncOpenAI",
+    "AsyncResponseEventStream",
+    "AsyncResponsesWebSocketConnection",
+    "AsyncLiveSidebandConnection",
+    "AsyncLiveSidebandConnectionManager",
+    "AsyncRealtimeConnection",
+    "AsyncRealtimeSidebandConnection",
+    "AsyncRemoteControlConnection",
+    "AsyncRemoteControlDesktop",
     "CodexClient",
     "OpenAI",
     "CodexBackendUnsupportedParameterError",

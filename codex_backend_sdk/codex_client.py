@@ -7,6 +7,7 @@ This module is kept as a compatibility facade. Implementation lives in
 from __future__ import annotations
 
 from ._client import CodexClient, OpenAI
+from ._async_client import AsyncCodexClient, AsyncOpenAI
 from ._models import (
     CodexBaseModel,
     ChatGPTSpeech,
@@ -48,6 +49,8 @@ from ._models import (
 from ._utils import CodexBackendUnsupportedParameterError, image_b64, image_url
 
 __all__ = [
+    "AsyncCodexClient",
+    "AsyncOpenAI",
     "CodexBackendUnsupportedParameterError",
     "CodexBaseModel",
     "ChatGPTSpeech",

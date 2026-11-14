@@ -73,6 +73,7 @@ class Responses:
         background: Any = _UNSET,
         context_management: Any = _UNSET,
         conversation: Any = _UNSET,
+        image: Any = _UNSET,
         include: Any = _UNSET,
         input: Any = _UNSET,
         instructions: Any = _UNSET,
@@ -111,6 +112,7 @@ class Responses:
             background=background,
             context_management=context_management,
             conversation=conversation,
+            image=image,
             max_output_tokens=max_output_tokens,
             max_tool_calls=max_tool_calls,
             metadata=metadata,
@@ -202,10 +204,12 @@ class Responses:
         self,
         *,
         text_format: Any = _UNSET,
+        parse_as: Any = _UNSET,
         access_programs: Any = _UNSET,
         background: Any = _UNSET,
         context_management: Any = _UNSET,
         conversation: Any = _UNSET,
+        image: Any = _UNSET,
         include: Any = _UNSET,
         input: Any = _UNSET,
         instructions: Any = _UNSET,
@@ -253,6 +257,7 @@ class Responses:
             background=background,
             context_management=context_management,
             conversation=conversation,
+            image=image,
             include=include,
             input=input,
             instructions=instructions,
@@ -288,9 +293,10 @@ class Responses:
         )
         if not isinstance(response, Response):
             raise TypeError("responses.parse() expected a non-streaming Response")
+        output_type = parse_as if _is_given(parse_as) and parse_as is not None else text_format
         output_parsed = (
-            text_format.model_validate_json(response.output_text)
-            if _is_given(text_format)
+            output_type.model_validate_json(response.output_text)
+            if _is_given(output_type) and output_type is not None
             else None
         )
         return ParsedResponse(response=response, output_parsed=output_parsed)
@@ -298,6 +304,7 @@ class Responses:
     def compact(
         self,
         *,
+        image: Any = _UNSET,
         input: Any = _UNSET,
         model: Any = _UNSET,
         instructions: Any = _UNSET,
@@ -316,6 +323,7 @@ class Responses:
         timeout: Any = _UNSET,
     ) -> CompactedResponse:
         _reject_backend_unsupported(
+            image=image,
             previous_response_id=previous_response_id,
             prompt_cache_options=prompt_cache_options,
             prompt_cache_retention=prompt_cache_retention,

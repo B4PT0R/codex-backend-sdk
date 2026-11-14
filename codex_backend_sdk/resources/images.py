@@ -32,6 +32,9 @@ class Images:
         *,
         prompt: str,
         background: Any = _UNSET,
+        complexity: Any = _UNSET,
+        frame_count: Any = _UNSET,
+        frame_duration_ms: Any = _UNSET,
         model: Any = _UNSET,
         moderation: Any = _UNSET,
         n: Any = _UNSET,
@@ -44,6 +47,7 @@ class Images:
         size: Any = _UNSET,
         stream: Any = _UNSET,
         style: Any = _UNSET,
+        svg: Any = _UNSET,
         user: Any = _UNSET,
         extra_headers: Any = None,
         extra_query: Any = None,
@@ -69,6 +73,12 @@ class Images:
             raise CodexBackendUnsupportedParameterError(
                 "The Codex GPT Image backend does not support the DALL-E `style` parameter."
             )
+        _reject_new_image_modes(
+            complexity=complexity,
+            frame_count=frame_count,
+            frame_duration_ms=frame_duration_ms,
+            svg=svg,
+        )
 
         if _is_given(moderation) and moderation not in {None, "auto"}:
             raise CodexBackendUnsupportedParameterError(
@@ -103,7 +113,11 @@ class Images:
         image: Any,
         prompt: str,
         background: Any = _UNSET,
+        complexity: Any = _UNSET,
+        frame_count: Any = _UNSET,
+        frame_duration_ms: Any = _UNSET,
         input_fidelity: Any = _UNSET,
+        markup: Any = _UNSET,
         mask: Any = _UNSET,
         model: Any = _UNSET,
         n: Any = _UNSET,
@@ -115,6 +129,7 @@ class Images:
         safety_identifier: Any = _UNSET,
         size: Any = _UNSET,
         stream: Any = _UNSET,
+        svg: Any = _UNSET,
         user: Any = _UNSET,
         extra_headers: Any = None,
         extra_query: Any = None,
@@ -137,6 +152,13 @@ class Images:
             partial_images=partial_images,
             output_format=output_format,
             output_compression=output_compression,
+        )
+        _reject_new_image_modes(
+            complexity=complexity,
+            frame_count=frame_count,
+            frame_duration_ms=frame_duration_ms,
+            markup=markup,
+            svg=svg,
         )
         if _is_given(input_fidelity) and input_fidelity not in {None, "high"}:
             raise CodexBackendUnsupportedParameterError(
@@ -174,6 +196,14 @@ class Images:
             timeout=timeout,
         )
         return ImagesResponse.model_validate(response.json())
+
+
+def _reject_new_image_modes(**options: Any) -> None:
+    for name, value in options.items():
+        if _is_given(value) and value is not None:
+            raise CodexBackendUnsupportedParameterError(
+                f"The Codex image backend does not expose the Platform `{name}` option."
+            )
 
 
 def _normalize_image_reference(

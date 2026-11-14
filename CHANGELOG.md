@@ -2,6 +2,22 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.6.0] - 2026-11-14
+
+### Added
+- First-class `AsyncOpenAI` / `AsyncCodexClient` resource tree with native
+  async HTTP, SSE, OAuth, Responses WebSocket, Realtime, Live, Remote Control,
+  file streaming, retry, cancellation, and cleanup behavior.
+- Deterministic generation and drift checking for async resource mirrors.
+
+### Changed
+- Track the current `openai-python` response and image method signatures while
+  continuing to reject backend-unsupported options explicitly.
+
+### Fixed
+- Accept repeated WebSocket handshake headers such as multiple `Set-Cookie`
+  fields without failing connection setup.
+
 ## [0.5.9] - 2026-10-24
 
 ### Added

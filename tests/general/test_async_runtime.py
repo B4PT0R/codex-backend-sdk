@@ -13,6 +13,7 @@ import pytest
 from websockets.datastructures import Headers
 
 from codex_backend_sdk import AsyncOpenAI, OpenAI, TokenStore
+from pydantic import BaseModel
 from codex_backend_sdk._async_streaming import AsyncResponseEventStream
 from codex_backend_sdk._async_transport import request_with_retries
 from codex_backend_sdk.async_resources.responses_websocket import (
@@ -133,6 +134,37 @@ async def test_async_responses_streams_typed_events_over_native_httpx():
     finally:
         await client.close()
         await http_client.aclose()
+
+
+@pytest.mark.asyncio
+async def test_async_structured_response_preserves_incomplete_output_and_cache_ttl():
+    class Result(BaseModel):
+        answer: str
+
+    def handler(request):
+        assert json.loads(request.content)["prompt_cache_options"] == {"ttl": "30m"}
+        terminal = {
+            "type": "response.incomplete",
+            "response": {
+                "id": "resp-incomplete",
+                "incomplete_details": {"reason": "max_output_tokens"},
+                "output": [{"type": "message", "content": [
+                    {"type": "output_text", "text": '{"answer":'}
+                ]}],
+                "usage": {"input_tokens": 3, "output_tokens": 2, "total_tokens": 5},
+            },
+        }
+        return httpx.Response(200, text=f"data: {json.dumps(terminal)}\n\n")
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as http_client:
+        async with AsyncOpenAI(store=credentials(), http_client=http_client) as sdk:
+            response = await sdk.responses.parse(
+                input="hello", text_format=Result, prompt_cache_options={"ttl": "30m"}
+            )
+    assert response.status == "incomplete"
+    assert response.output_parsed is None
+    assert response.output_text == '{"answer":'
+    assert response.usage.total_tokens == 5
 
 
 @pytest.mark.asyncio

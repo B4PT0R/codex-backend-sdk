@@ -9,6 +9,12 @@ _HARD_MATH = (
     "At what time do they meet? Show only the final answer (HH:MM am/pm)."
 )
 
+_SUMMARY_PROBLEM = (
+    "How many distinct 5-by-5 binary matrices have exactly two ones in every row "
+    "and every column, if no two adjacent rows may be identical? Rows and columns "
+    "are labeled. Give an exact count and justify it."
+)
+
 
 def test_reasoning_tokens_consumed(client: CodexClient):
     response = client.responses.create(
@@ -34,10 +40,13 @@ def test_reasoning_summary_output_item_when_supported(client: CodexClient):
 
     response = client.responses.create(
         model=summary_model,
-        input="How many ways can 4 non-attacking rooks be placed on a 4x4 board?",
+        input=_SUMMARY_PROBLEM,
         include=["reasoning.encrypted_content"],
         reasoning={"effort": "medium", "summary": "concise"},
     )
 
     reasoning_items = [item for item in response.output if item.get("type") == "reasoning"]
-    assert reasoning_items
+    assert reasoning_items, f"{summary_model} emitted no reasoning item"
+    assert any(item.get("summary") for item in reasoning_items), (
+        f"{summary_model} emitted no reasoning summary"
+    )

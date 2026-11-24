@@ -26,13 +26,14 @@ The package intentionally separates three kinds of API:
 pip install --upgrade codex-backend-sdk
 ```
 
-Version **0.6.0** adds the native async client and full async resource tree. It
-retains the 0.5.9 OAuth Realtime transcription transport and the 0.5.8 alignment
-with Codex source commit `0eb98b4617`: WebSocket interruption, message replay
-fields, numeric reasoning efforts, and scoped installed-plugin pagination. See
-the [changelog](CHANGELOG.md) and [source audit](docs/codex-source-audit.md) for
-verified contracts and the separately inventoried, unsupported cloud gRPC
-transport.
+Version **0.6.1** updates the sync and async clients against Codex
+`39f38dcfab` and `openai-python` 3.59.0. Responses preserve partial output and
+usage when a turn ends incomplete, support explicit prompt-cache lifetimes,
+and enforce the server's advertised WebSocket request limit. Image generation
+and editing support animated GIFs with optional frame controls. Plugin
+discovery exposes the installed and display-asset filters, and signed plugin
+bundles are verified before use. See the [changelog](CHANGELOG.md) and
+[source audit](docs/codex-source-audit.md) for details.
 
 For an editable checkout:
 

@@ -2,10 +2,10 @@
 
 import inspect
 import sys
+from importlib import import_module
 
 import openai
 import pytest
-from openai import OpenAI as OfficialOpenAI
 from openai.resources.audio.transcriptions import Transcriptions as OpenAITranscriptions
 from openai.resources.embeddings import Embeddings as OpenAIEmbeddings
 from openai.resources.files import Files as OpenAIFiles
@@ -61,9 +61,13 @@ if OpenAILive is not None and OpenAILiveSideband is not None:
     "surface, backend_method, official_method",
     COMMON_SURFACES,
 )
+@pytest.mark.parametrize("async_surface", [False, True], ids=["sync", "async"])
 def test_common_surfaces_accept_every_official_parameter(
-    surface, backend_method, official_method
+    surface, backend_method, official_method, async_surface
 ):
+    if async_surface:
+        backend_method = _async_method(backend_method)
+        official_method = _async_method(official_method)
     missing = _parameters(official_method) - _parameters(backend_method)
     assert not missing, (
         f"{surface} is missing parameters added by openai-python {openai.__version__}: "
@@ -85,8 +89,16 @@ def test_common_surfaces_accept_every_official_parameter(
     )
 
 
+def _async_method(method):
+    module_name = method.__module__.replace(
+        "codex_backend_sdk.resources.", "codex_backend_sdk.async_resources."
+    )
+    class_name, method_name = method.__qualname__.split(".")
+    return getattr(getattr(import_module(module_name), f"Async{class_name}"), method_name)
+
+
 def test_compatibility_baseline_uses_audited_openai_sdk():
     if sys.version_info < (3, 10):
         pytest.skip("The current audited openai-python baseline requires Python 3.10+")
     version = tuple(int(part) for part in openai.__version__.split(".")[:3])
-    assert version >= (3, 16, 1)
+    assert version >= (3, 59, 0)

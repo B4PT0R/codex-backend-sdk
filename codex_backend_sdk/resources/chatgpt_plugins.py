@@ -105,6 +105,7 @@ class ChatGPTPlugins:
         limit: int = 200,
         page_token: str | None = None,
         include_download_urls: bool = False,
+        include_display_assets: bool | None = None,
     ) -> dict[str, Any]:
         params: dict[str, Any] = {"limit": _positive(limit, "limit")}
         if scope is not None:
@@ -113,6 +114,8 @@ class ChatGPTPlugins:
             params["pageToken"] = _required(page_token, "page_token")
         if include_download_urls:
             params["includeDownloadUrls"] = True
+        if include_display_assets is not None:
+            params["includeDisplayAssets"] = "true" if include_display_assets else "false"
         return self._page("/ps/plugins/installed", params=params)
 
     def installed_all(
@@ -120,12 +123,14 @@ class ChatGPTPlugins:
         *,
         scope: Literal["GLOBAL", "USER", "WORKSPACE"] | None = None,
         include_download_urls: bool = False,
+        include_display_assets: bool | None = None,
     ) -> list[dict[str, Any]]:
         return self._all_pages(
             lambda token: self.installed(
                 scope=scope,
                 page_token=token,
                 include_download_urls=include_download_urls,
+                include_display_assets=include_display_assets,
             )
         )
 
@@ -158,10 +163,14 @@ class ChatGPTPlugins:
         self,
         *,
         scope: Literal["GLOBAL", "USER", "WORKSPACE"] = "GLOBAL",
+        include_installed: bool | None = None,
     ) -> dict[str, Any]:
+        params = {"scope": _scope(scope)}
+        if include_installed is not None:
+            params["includeInstalled"] = "true" if include_installed else "false"
         payload = self._client._get_chatgpt(
             "/ps/plugins/suggested/codex",
-            params={"scope": _scope(scope)},
+            params=params,
             headers=_headers(),
         )
         if not isinstance(payload.get("plugins"), list):

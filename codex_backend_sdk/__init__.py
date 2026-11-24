@@ -17,7 +17,7 @@ Quickstart:
     print(response.output_text)
 """
 
-__version__ = "0.6.0"
+__version__ = "0.6.1"
 
 from .oauth import (
     DeviceCode,

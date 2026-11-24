@@ -8,7 +8,11 @@ from types import SimpleNamespace
 
 import pytest
 
-from codex_backend_sdk import OpenAI, ResponsesWebSocketConnection
+from codex_backend_sdk import (
+    CodexBackendUnsupportedParameterError,
+    OpenAI,
+    ResponsesWebSocketConnection,
+)
 
 
 class CapturingClient(OpenAI):
@@ -101,6 +105,73 @@ def test_installed_plugins_scope_keeps_limit_and_cursor():
         client.chatgpt.plugins.installed(scope="WORKSPACE", limit=0)
 
 
+def test_plugin_listing_filters_are_sent_only_when_explicit():
+    client = CapturingClient()
+    client.chatgpt.plugins.suggested(include_installed=False)
+    client.chatgpt.plugins.installed_all(include_display_assets=False)
+    assert client.calls[0][1]["params"] == {"scope": "GLOBAL", "includeInstalled": "false"}
+    assert client.calls[1][1]["params"] == {"limit": 200, "includeDisplayAssets": "false"}
+
+
+@pytest.mark.parametrize("method", ["generate", "edit"])
+def test_animated_image_controls_are_forwarded_as_sibling_fields(method):
+    client = CapturingClient()
+    call = getattr(client.images, method)
+    image = {"image": {"file_id": "file-1"}} if method == "edit" else {}
+    call(prompt="Animate a dot.", output_format="gif", frame_count=2, frame_duration_ms=2000, **image)
+    payload = client.calls[0][1]["body"]
+    assert (payload["output_format"], payload["frame_count"], payload["frame_duration_ms"]) == (
+        "gif", 2, 2000,
+    )
+    with pytest.raises(ValueError, match="frame_count"):
+        call(prompt="Animate a dot.", output_format="gif", frame_count=17, **image)
+
+
+@pytest.mark.parametrize("method", ["create", "parse", "compact"])
+def test_prompt_cache_ttl_is_sent_by_all_responses_helpers(method):
+    client = CapturingClient()
+    call = getattr(client.responses, method)
+    if method == "compact":
+        with pytest.raises(RuntimeError, match="expected one compaction output item"):
+            call(prompt_cache_options={"ttl": "12h"})
+    else:
+        call(prompt_cache_options={"ttl": "12h"})
+    assert client.calls[0][1]["body"]["prompt_cache_options"] == {"ttl": "12h"}
+    with pytest.raises(CodexBackendUnsupportedParameterError, match="mode"):
+        call(prompt_cache_options={"mode": "explicit"})
+    assert len(client.calls) == 1
+
+
+@pytest.mark.parametrize("method", ["create", "parse"])
+def test_platform_background_options_are_rejected_before_network(method):
+    client = CapturingClient()
+    with pytest.raises(CodexBackendUnsupportedParameterError, match="background_options"):
+        getattr(client.responses, method)(background_options={"completion_window": "2h"})
+    assert not client.calls
+
+
+def test_incomplete_response_keeps_terminal_data_and_closes_stream(monkeypatch):
+    client = CapturingClient()
+    closed = []
+    terminal = {"type": "response.incomplete", "response": {
+        "id": "r2", "incomplete_details": {"reason": "max_output_tokens"},
+        "output": [{"type": "message", "status": "incomplete"}],
+        "usage": {"input_tokens": 10, "output_tokens": 2, "total_tokens": 12},
+    }}
+    monkeypatch.setattr(client, "_post", lambda *args, **kwargs: SimpleNamespace(
+        iter_lines=lambda: iter([f"data: {json.dumps(terminal)}", ""]),
+        close=lambda: closed.append(True),
+    ))
+    response = client.responses.create(input="hello")
+    assert (response.id, response.status, response.completed_at) == ("r2", "incomplete", None)
+    assert response.incomplete_details["reason"] == "max_output_tokens"
+    assert response.usage.total_tokens == 12
+    assert response.output[0]["status"] == "incomplete"
+    with pytest.raises(RuntimeError, match="max_output_tokens"):
+        client.responses.compact(input=[])
+    assert closed == [True, True]
+
+
 def test_image_file_references_and_native_usage_are_preserved():
     client = CapturingClient()
     images = [{"image_url": "data:image/png;base64,Zm9v"}, {"file_id": "file-image"}]
@@ -117,6 +188,7 @@ class Socket:
         self.events = iter(events)
         self.sent = []
         self.closed = False
+
 
     def send(self, message):
         self.sent.append(json.loads(message))
@@ -225,3 +297,16 @@ def test_interrupt_from_another_thread_while_receiving():
             ]
         finally:
             connection.close()
+
+
+def test_responses_websocket_rejects_oversized_request_without_sending():
+    socket = Socket([{"type": "response.completed"}])
+    socket.handshake_response = SimpleNamespace(
+        headers={"x-codex-websocket-max-message-bytes": "32"}
+    )
+    connection = ResponsesWebSocketConnection(socket, url="wss://example.test")
+    assert connection.max_message_bytes == 32
+    with pytest.raises(ValueError, match="32 bytes"):
+        list(connection.events({"input": "é" * 20}))
+    assert socket.sent == [] and not connection.closed
+    assert list(connection.events({})) == [{"type": "response.completed"}]

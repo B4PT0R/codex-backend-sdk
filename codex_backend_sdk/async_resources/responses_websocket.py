@@ -12,6 +12,8 @@ from ..resources.responses_websocket import (
     ResponsesWebSocketError,
     _TERMINAL_EVENTS,
     _event_error,
+    _check_message_size,
+    _max_message_bytes,
 )
 
 
@@ -32,6 +34,7 @@ class AsyncResponsesWebSocketConnection:
         self.models_etag = headers.get("x-models-etag")
         self.server_model = headers.get("openai-model")
         self.turn_state = headers.get("x-codex-turn-state")
+        self.max_message_bytes = _max_message_bytes(headers)
 
     async def events(self, request: Mapping[str, Any]) -> AsyncIterator[dict[str, Any]]:
         if self.closed:
@@ -45,6 +48,7 @@ class AsyncResponsesWebSocketConnection:
             encoded = json.dumps(payload, separators=(",", ":"))
         except (TypeError, ValueError) as exc:
             raise TypeError("Responses WebSocket request is not JSON serializable.") from exc
+        _check_message_size(encoded, self.max_message_bytes)
         if self._request_lock.locked():
             raise RuntimeError("Responses WebSocket connection already has an active response.")
         await self._request_lock.acquire()

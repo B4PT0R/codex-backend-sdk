@@ -16,6 +16,7 @@ from ._responses_payloads import (
     ResponsesCreateRequest,
     _usage_from_backend,
     _event_error_message,
+    add_prompt_cache_options,
     collect_response,
     merge_text_format,
     normalize_input_item,
@@ -71,6 +72,7 @@ class Responses:
         *,
         access_programs: Any = _UNSET,
         background: Any = _UNSET,
+        background_options: Any = _UNSET,
         context_management: Any = _UNSET,
         conversation: Any = _UNSET,
         image: Any = _UNSET,
@@ -110,6 +112,7 @@ class Responses:
         _reject_backend_unsupported(
             access_programs=access_programs,
             background=background,
+            background_options=background_options,
             context_management=context_management,
             conversation=conversation,
             image=image,
@@ -127,7 +130,6 @@ class Responses:
             truncation=truncation,
             user=user,
             moderation=moderation,
-            prompt_cache_options=prompt_cache_options,
         )
 
         if _is_given(store) and store is not False:
@@ -148,6 +150,7 @@ class Responses:
             tools=tools,
         )
         payload = dict(request.payload)
+        add_prompt_cache_options(payload, prompt_cache_options)
         if extra_body:
             payload.update(_jsonable(extra_body))
         defaults = self._client._session.headers
@@ -198,7 +201,8 @@ class Responses:
 
         if stream_enabled:
             return events
-        return collect_response(events, request=request)
+        with events:
+            return collect_response(events, request=request)
 
     def parse(
         self,
@@ -207,6 +211,7 @@ class Responses:
         parse_as: Any = _UNSET,
         access_programs: Any = _UNSET,
         background: Any = _UNSET,
+        background_options: Any = _UNSET,
         context_management: Any = _UNSET,
         conversation: Any = _UNSET,
         image: Any = _UNSET,
@@ -255,6 +260,7 @@ class Responses:
         response = self.create(
             access_programs=access_programs,
             background=background,
+            background_options=background_options,
             context_management=context_management,
             conversation=conversation,
             image=image,
@@ -296,7 +302,7 @@ class Responses:
         output_type = parse_as if _is_given(parse_as) and parse_as is not None else text_format
         output_parsed = (
             output_type.model_validate_json(response.output_text)
-            if _is_given(output_type) and output_type is not None
+            if response.status != "incomplete" and _is_given(output_type) and output_type is not None
             else None
         )
         return ParsedResponse(response=response, output_parsed=output_parsed)
@@ -325,7 +331,6 @@ class Responses:
         _reject_backend_unsupported(
             image=image,
             previous_response_id=previous_response_id,
-            prompt_cache_options=prompt_cache_options,
             prompt_cache_retention=prompt_cache_retention,
         )
         normalized_tools = normalize_tools(tools)
@@ -388,6 +393,7 @@ class Responses:
             payload["prompt_cache_key"] = prompt_cache_key
         if _is_given(text) and text is not None:
             payload["text"] = normalize_text(text)
+        add_prompt_cache_options(payload, prompt_cache_options)
         if extra_body:
             payload.update(_jsonable(extra_body))
         if not isinstance(payload.get("input"), list):
@@ -430,7 +436,7 @@ class Responses:
                         if isinstance(completed_value, dict)
                         else completed_value.model_dump()
                     )
-                elif event.type in {"response.failed", "error"}:
+                elif event.type in {"response.failed", "response.incomplete", "error"}:
                     raise RuntimeError(f"Remote compaction v2 failed: {_event_error_message(event)}")
 
         compaction_items = [item for item in output if item.get("type") == "compaction"]

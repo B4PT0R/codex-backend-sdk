@@ -48,6 +48,7 @@ class ResponsesWebSocketConnection:
         self.models_etag = headers.get("x-models-etag")
         self.server_model = headers.get("openai-model")
         self.turn_state = headers.get("x-codex-turn-state")
+        self.max_message_bytes = _max_message_bytes(headers)
 
     def events(self, request: Mapping[str, Any]) -> Iterator[dict[str, Any]]:
         """Send one ``response.create`` request and yield raw JSON events.
@@ -68,6 +69,7 @@ class ResponsesWebSocketConnection:
         except (TypeError, ValueError) as exc:
             raise TypeError("Responses WebSocket request is not JSON serializable.") from exc
 
+        _check_message_size(encoded, self.max_message_bytes)
         if not self._request_lock.acquire(blocking=False):
             raise RuntimeError(
                 "Responses WebSocket connection already has an active response."
@@ -251,3 +253,15 @@ def _event_error(event: dict[str, Any]) -> ResponsesWebSocketError:
         status=status,
         event=event,
     )
+
+
+def _max_message_bytes(headers: Mapping[str, str]) -> int | None:
+    raw = headers.get("x-codex-websocket-max-message-bytes", "")
+    if raw.isascii() and raw.isdecimal() and len(raw) <= 20:
+        return int(raw)
+    return None
+
+
+def _check_message_size(encoded: str, limit: int | None) -> None:
+    if limit is not None and len(encoded.encode("utf-8")) > limit:
+        raise ValueError(f"Responses WebSocket request exceeds the server limit of {limit} bytes.")

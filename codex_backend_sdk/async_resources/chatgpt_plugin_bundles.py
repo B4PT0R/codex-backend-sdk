@@ -15,6 +15,8 @@ from urllib.parse import urlparse
 import zipfile
 
 
+from ..resources._plugin_signing import archive_digest, verify_archive_signature
+
 if TYPE_CHECKING:
     from .._async_client import AsyncCodexClient
 
@@ -45,6 +47,7 @@ class AsyncChatGPTPluginBundles:
             response_format=response_format,
             output_path=output_path,
             max_bytes=max_bytes,
+            signing=release.get("signing") if isinstance(release, dict) else None,
         )
 
     async def download_curated(
@@ -92,6 +95,7 @@ class AsyncChatGPTPluginBundles:
         release = detail.get("release")
         url = release.get("bundle_download_url") if isinstance(release, dict) else None
         content = await self._download_bytes(url, max_bytes=max_download_bytes)
+        await self._verify_archive(content, release.get("signing") if isinstance(release, dict) else None)
         expected_name = detail.get("name")
         if not isinstance(expected_name, str) or not expected_name:
             raise RuntimeError("Remote plugin detail is missing its name.")
@@ -125,6 +129,7 @@ class AsyncChatGPTPluginBundles:
         response_format: str,
         output_path: str | Path | None,
         max_bytes: int,
+        signing: Any = None,
     ) -> bytes | BytesIO | Path:
         if response_format not in {"bytes", "bytes_io", "file"}:
             raise ValueError(f"Unsupported `response_format`: {response_format!r}")
@@ -133,6 +138,7 @@ class AsyncChatGPTPluginBundles:
         if response_format != "file" and output_path is not None:
             raise ValueError("`output_path` is only valid when `response_format='file'.")
         content = await self._download_bytes(url, max_bytes=max_bytes)
+        await self._verify_archive(content, signing)
         if response_format == "bytes_io":
             return BytesIO(content)
         if response_format == "file":
@@ -141,6 +147,15 @@ class AsyncChatGPTPluginBundles:
             await asyncio.to_thread(path.write_bytes, content)
             return path
         return content
+
+    async def _verify_archive(self, content: bytes, signing: Any) -> None:
+        if signing is None:
+            return
+        digest = await asyncio.to_thread(archive_digest, content, signing)
+        keys = await self._client._get_chatgpt(
+            "/ps/plugins/signing-keys", headers={"OAI-Product-Sku": "codex"}
+        )
+        verify_archive_signature(digest, signing, keys)
 
     async def _download_bytes(self, url: Any, *, max_bytes: int) -> bytes:
         if not isinstance(url, str) or not url:

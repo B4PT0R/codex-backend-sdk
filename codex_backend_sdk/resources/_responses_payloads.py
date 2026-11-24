@@ -16,7 +16,7 @@ from .._models import (
     ResponseUsage,
     TokenDetails,
 )
-from .._utils import _default, _is_given, _jsonable
+from .._utils import CodexBackendUnsupportedParameterError, _default, _is_given, _jsonable
 
 
 class ResponsesCreateRequest(CodexBaseModel):
@@ -107,8 +107,9 @@ def collect_response(
             text_parts.append(_event_delta_text(event))
         elif event.type == "response.output_item.done" and isinstance(getattr(event, "item", None), dict):
             output.append(event.item)
-        elif event.type == "response.completed":
-            completed = _event_response_dict(event)
+        elif event.type in {"response.completed", "response.incomplete"}:
+            completed = _terminal_response(event)
+            break
         elif event.type in {"response.failed", "error"}:
             raise RuntimeError(_event_error_message(event))
 
@@ -123,7 +124,7 @@ def collect_response(
     return Response(
         id=raw.get("id", ""),
         created_at=raw.get("created_at", time.time()),
-        completed_at=raw.get("completed_at", time.time()),
+        completed_at=raw.get("completed_at", None if raw.get("status") == "incomplete" else time.time()),
         error=raw.get("error"),
         incomplete_details=raw.get("incomplete_details"),
         instructions=raw.get("instructions", request.instructions),
@@ -184,6 +185,23 @@ def normalize_tools(tools: Any) -> list[dict[str, Any]]:
     if not _is_given(tools) or tools is None:
         return []
     return [_as_dict(tool) for tool in tools]
+
+
+def add_prompt_cache_options(payload: dict[str, Any], options: Any) -> None:
+    if not _is_given(options) or options is None:
+        return
+    options = _jsonable(options)
+    if not isinstance(options, dict):
+        raise TypeError("Expected prompt_cache_options to be an object.")
+    unsupported = sorted(set(options) - {"ttl"})
+    if unsupported:
+        raise CodexBackendUnsupportedParameterError(
+            f"Codex prompt_cache_options only supports ttl. Unsupported: {', '.join(unsupported)}."
+        )
+    if "ttl" in options:
+        if options["ttl"] not in ("30m", "12h"):
+            raise ValueError("Expected prompt_cache_options.ttl to be '30m' or '12h'.")
+        payload["prompt_cache_options"] = options
 
 
 def normalize_reasoning(reasoning: Any) -> dict[str, Any]:
@@ -267,10 +285,21 @@ def _event_response_dict(event: ResponseStreamEvent) -> dict[str, Any]:
 
 def _event_error_message(event: ResponseStreamEvent) -> str:
     response = _event_response_dict(event)
+    if event.type == "response.incomplete":
+        details = response.get("incomplete_details")
+        reason = details.get("reason") if isinstance(details, dict) else None
+        return f"Response incomplete: {reason or 'unknown reason'}"
     error = response.get("error") or getattr(event, "error", None) or {}
     if isinstance(error, dict):
         return error.get("message") or getattr(event, "message", None) or "Response failed"
     return str(error)
+
+
+def _terminal_response(event: ResponseStreamEvent) -> dict[str, Any]:
+    response = _event_response_dict(event)
+    if event.type == "response.incomplete":
+        return {**response, "status": "incomplete"}
+    return response
 
 
 def _message(role: str, content: list[dict[str, Any]]) -> dict[str, Any]:

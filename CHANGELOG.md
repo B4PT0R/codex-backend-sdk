@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.6.1] - 2026-11-24
+
+- Audit synchronous and asynchronous signatures against `openai-python` 3.59.0.
+  Responses create and parse accept the new `background_options` keyword and
+  explicitly reject non-null values on the Codex backend.
+- Support Codex prompt-cache TTL and preserve terminal status, partial output
+  and usage for incomplete Responses. WebSocket connections honor the
+  advertised outbound request size limit.
+- Support animated GIF generation and editing with optional frame controls.
+- Expose plugin discovery filters and verify signed plugin archives before
+  returning them, writing them to disk or extracting them.
+
 ## [0.6.0] - 2026-11-14
 
 ### Added

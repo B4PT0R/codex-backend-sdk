@@ -75,8 +75,6 @@ class AsyncImages:
             )
         _reject_new_image_modes(
             complexity=complexity,
-            frame_count=frame_count,
-            frame_duration_ms=frame_duration_ms,
             svg=svg,
         )
 
@@ -95,6 +93,7 @@ class AsyncImages:
         _add_given(payload, "n", n)
         _add_given(payload, "quality", quality)
         _add_given(payload, "size", size)
+        _add_gif_options(payload, output_format, frame_count, frame_duration_ms)
         if extra_body:
             payload.update(_jsonable(extra_body))
 
@@ -155,8 +154,6 @@ class AsyncImages:
         )
         _reject_new_image_modes(
             complexity=complexity,
-            frame_count=frame_count,
-            frame_duration_ms=frame_duration_ms,
             markup=markup,
             svg=svg,
         )
@@ -185,6 +182,7 @@ class AsyncImages:
         _add_given(payload, "n", n)
         _add_given(payload, "quality", quality)
         _add_given(payload, "size", size)
+        _add_gif_options(payload, output_format, frame_count, frame_duration_ms)
         if extra_body:
             payload.update(_jsonable(extra_body))
 
@@ -306,11 +304,27 @@ def _validate_nonstreaming_image_options(
         raise CodexBackendUnsupportedParameterError(
             "`partial_images` requires image streaming, which is unavailable here."
         )
-    if _is_given(output_format) and output_format not in {None, "png"}:
+    if _is_given(output_format) and output_format not in {None, "png", "gif"}:
         raise CodexBackendUnsupportedParameterError(
-            "The Codex image backend currently returns PNG regardless of `output_format`."
+            "The Codex image backend supports PNG and animated GIF output."
         )
     if _is_given(output_compression) and output_compression is not None:
         raise CodexBackendUnsupportedParameterError(
             "The Codex image backend ignores `output_compression`."
         )
+
+
+def _add_gif_options(payload, output_format, frame_count, frame_duration_ms):
+    if output_format == "gif":
+        payload["output_format"] = "gif"
+    for name, value, minimum, maximum in (
+        ("frame_count", frame_count, 2, 16),
+        ("frame_duration_ms", frame_duration_ms, 20, 2000),
+    ):
+        if not _is_given(value) or value is None:
+            continue
+        if output_format != "gif":
+            raise ValueError(f"{name} requires output_format='gif'.")
+        if type(value) is not int or not minimum <= value <= maximum:
+            raise ValueError(f"{name} must be an integer from {minimum} to {maximum}.")
+        payload[name] = value

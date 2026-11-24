@@ -42,6 +42,7 @@ SYNC_CLIENT_METHODS = {
     "is_closed",
 }
 BLOCKING_CALLS = {
+    "archive_digest",
     "archive.exists",
     "archive.is_file",
     "archive.read_bytes",

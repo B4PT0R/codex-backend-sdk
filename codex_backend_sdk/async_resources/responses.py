@@ -16,7 +16,8 @@ from ..resources._responses_payloads import (
     ResponsesCreateRequest,
     _event_delta_text,
     _event_error_message,
-    _event_response_dict,
+    add_prompt_cache_options,
+    _terminal_response,
     _usage_from_backend,
     merge_text_format,
     normalize_input_item,
@@ -49,6 +50,7 @@ class AsyncResponses:
         *,
         access_programs: Any = _UNSET,
         background: Any = _UNSET,
+        background_options: Any = _UNSET,
         context_management: Any = _UNSET,
         conversation: Any = _UNSET,
         image: Any = _UNSET,
@@ -88,6 +90,7 @@ class AsyncResponses:
         _reject_backend_unsupported(
             access_programs=access_programs,
             background=background,
+            background_options=background_options,
             context_management=context_management,
             conversation=conversation,
             image=image,
@@ -105,7 +108,6 @@ class AsyncResponses:
             truncation=truncation,
             user=user,
             moderation=moderation,
-            prompt_cache_options=prompt_cache_options,
         )
         if _is_given(store) and store is not False:
             raise NotImplementedError("The Codex backend only accepts store=False.")
@@ -124,6 +126,7 @@ class AsyncResponses:
             tools=tools,
         )
         payload = dict(request.payload)
+        add_prompt_cache_options(payload, prompt_cache_options)
         if extra_body:
             payload.update(_jsonable(extra_body))
         defaults = self._client._session.headers
@@ -179,6 +182,7 @@ class AsyncResponses:
         parse_as: Any = _UNSET,
         access_programs: Any = _UNSET,
         background: Any = _UNSET,
+        background_options: Any = _UNSET,
         context_management: Any = _UNSET,
         conversation: Any = _UNSET,
         image: Any = _UNSET,
@@ -224,6 +228,7 @@ class AsyncResponses:
         response = await self.create(
             access_programs=access_programs,
             background=background,
+            background_options=background_options,
             context_management=context_management,
             conversation=conversation,
             image=image,
@@ -265,7 +270,7 @@ class AsyncResponses:
         output_type = parse_as if _is_given(parse_as) and parse_as is not None else text_format
         output_parsed = (
             output_type.model_validate_json(response.output_text)
-            if _is_given(output_type) and output_type is not None
+            if response.status != "incomplete" and _is_given(output_type) and output_type is not None
             else None
         )
         return ParsedResponse(response=response, output_parsed=output_parsed)
@@ -294,7 +299,6 @@ class AsyncResponses:
         _reject_backend_unsupported(
             image=image,
             previous_response_id=previous_response_id,
-            prompt_cache_options=prompt_cache_options,
             prompt_cache_retention=prompt_cache_retention,
         )
         normalized_tools = normalize_tools(tools)
@@ -348,6 +352,7 @@ class AsyncResponses:
             payload["prompt_cache_key"] = prompt_cache_key
         if _is_given(text) and text is not None:
             payload["text"] = normalize_text(text)
+        add_prompt_cache_options(payload, prompt_cache_options)
         if extra_body:
             payload.update(_jsonable(extra_body))
         if not isinstance(payload.get("input"), list):
@@ -376,7 +381,7 @@ class AsyncResponses:
                 elif event.type == "response.completed":
                     value = event.response or {}
                     completed = value if isinstance(value, dict) else value.model_dump()
-                elif event.type in {"response.failed", "error"}:
+                elif event.type in {"response.failed", "response.incomplete", "error"}:
                     raise RuntimeError(
                         f"Remote compaction v2 failed: {_event_error_message(event)}"
                     )
@@ -406,8 +411,9 @@ async def _collect_response(
             text_parts.append(_event_delta_text(event))
         elif event.type == "response.output_item.done" and isinstance(event.item, dict):
             output.append(event.item)
-        elif event.type == "response.completed":
-            completed = _event_response_dict(event)
+        elif event.type in {"response.completed", "response.incomplete"}:
+            completed = _terminal_response(event)
+            break
         elif event.type in {"response.failed", "error"}:
             raise RuntimeError(_event_error_message(event))
     if not any(item.get("type") == "message" for item in output) and text_parts:
@@ -421,7 +427,7 @@ async def _collect_response(
     return Response(
         id=raw.get("id", ""),
         created_at=raw.get("created_at", time.time()),
-        completed_at=raw.get("completed_at", time.time()),
+        completed_at=raw.get("completed_at", None if raw.get("status") == "incomplete" else time.time()),
         error=raw.get("error"),
         incomplete_details=raw.get("incomplete_details"),
         instructions=raw.get("instructions", request.instructions),

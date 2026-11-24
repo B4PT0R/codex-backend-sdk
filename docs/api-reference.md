@@ -110,6 +110,11 @@ Supported backend fields are `input`, `model`, `instructions`, `include`,
 iterator; otherwise the SDK collects the mandatory backend SSE stream into a
 typed `Response`.
 
+`prompt_cache_options={"ttl": "30m"}` and `{"ttl": "12h"}` are supported by
+`create`, `parse`, and `compact`. An incomplete SSE response retains its
+status, reason, partial output and reported usage. For incomplete structured
+responses, `output_parsed` is `None`.
+
 `reasoning` dictionaries preserve additive backend controls such as
 `context="all_turns"`. Numeric custom effort strings (for example `"4096"`)
 are serialized as unsigned 64-bit JSON integers, matching Codex; named efforts
@@ -124,7 +129,7 @@ affinity. An explicit `session-id` in `extra_headers` takes precedence
 cache hit. WebSocket callers supply session headers at connection time.
 
 The OpenAI-compatible signature also accepts the following names so it can
-reject them clearly: `background`, `context_management`, `conversation`,
+reject them clearly: `background`, `background_options`, `context_management`, `conversation`,
 `max_output_tokens`, `max_tool_calls`, `metadata`, `previous_response_id`,
 `prompt`, `prompt_cache_retention`, `safety_identifier`, `stream_options`,
 `temperature`, `top_logprobs`, `top_p`, `truncation`, `user`, and `extra_body`.
@@ -179,6 +184,9 @@ The connection is a context manager and is reusable for sequential, not
 concurrent, turns. Backend error envelopes raise `ResponsesWebSocketError` with
 `code`, the exception message, `event`, and optional `status`.
 
+`max_message_bytes` is the server's advertised outbound request limit, or
+`None` when absent. Oversized requests raise `ValueError` before sending.
+
 After `interrupt()`, keep consuming events through both
 `response.interrupt.accepted` and the terminal response event. They may arrive
 in either order. The acknowledgement must match the active response ID;
@@ -226,6 +234,10 @@ signed storage upload URL.
 | --- | --- | --- | --- |
 | `client.images.generate(...)` | `prompt` | official generation keywords, request options, and additive `extra_body` | typed `ImagesResponse` |
 | `client.images.edit(...)` | `image`, `prompt` | official edit keywords, request options, and additive reference inputs | typed `ImagesResponse` |
+
+Both image methods support `output_format="gif"` with optional
+`frame_count` (2–16) and `frame_duration_ms` (20–2000). Backend rollout
+determines availability.
 
 `image` follows the official SDK's singular parameter name and accepts one file
 or a sequence of files. Paths, binary streams, bytes, and official file tuples
@@ -630,11 +642,11 @@ and uses MCP protocol version `2025-06-18`.
 | `.list(...)` | `scope="GLOBAL"`, `limit=200`, `page_token=None`, `collection=None` | validated page |
 | `.list_all(...)` | optional `scope`, `collection` | aggregated list |
 | `.search(...)` | `query`, optional `scope`, `limit=16`, `page_token` | page |
-| `.installed(...)` | optional `scope`, `limit=200`, `page_token`, `include_download_urls` | page |
-| `.installed_all(...)` | optional `scope`, `include_download_urls` | aggregated list |
+| `.installed(...)` | optional `scope`, `limit=200`, `page_token`, `include_download_urls`, `include_display_assets` | page |
+| `.installed_all(...)` | optional `scope`, `include_download_urls`, `include_display_assets` | aggregated list |
 | `.workspace_shared(...)` | `limit=200`, `page_token=None` | page |
 | `.home()` | none | validated current Desktop home sections |
-| `.suggested(...)` | `scope="GLOBAL"` | suggested plugin dictionary |
+| `.suggested(...)` | `scope="GLOBAL"`, optional `include_installed` | suggested plugin dictionary |
 | `.retrieve(plugin_id, ...)` | ID, optional `include_download_urls` | detail |
 | `.skill(plugin_id, skill_name)` | IDs | skill detail/Markdown |
 | `.installation.install(...)` | plugin ID, optional `include_apps_needing_auth=True` | mutation result |
@@ -655,6 +667,9 @@ and uses MCP protocol version `2025-06-18`.
 Download formats are `bytes`, `bytes_io`, or `file`. Extraction
 rejects absolute/traversal paths, links and special entries, duplicates,
 oversized archives/files, malformed manifests, and non-atomic activation.
+For plugin releases with signing metadata, the SDK verifies the archive's
+digest and signature against authenticated Plugin Service keys before
+returning the bundle, writing it to disk, or extracting it.
 
 #### Workspace plugin sharing
 

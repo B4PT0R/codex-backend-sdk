@@ -157,6 +157,8 @@ instance. Streaming is not exposed by `parse()`.
 | `text` | object or unset | Text verbosity/format controls. |
 | `tools`, `tool_choice` | JSON-compatible | Tool context retained during compaction. |
 | `parallel_tool_calls`, `prompt_cache_key`, `service_tier` | optional | Forwarded when supplied. |
+| `safety_identifier` | string or unset | A non-`None` value raises `CodexBackendUnsupportedParameterError` before transport. |
+
 Returns `CompactedResponse`. Its ordered `output` preserves every item emitted
 by explicit remote compaction v2 and must contain exactly one opaque encrypted
 `compaction` item; `usage` preserves backend token accounting. The current

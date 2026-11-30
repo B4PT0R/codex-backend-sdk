@@ -322,6 +322,7 @@ class Responses:
         previous_response_id: Any = _UNSET,
         prompt_cache_options: Any = _UNSET,
         prompt_cache_retention: Any = _UNSET,
+        safety_identifier: Any = _UNSET,
         text: Any = _UNSET,
         extra_headers: Any = None,
         extra_query: Any = None,
@@ -332,6 +333,7 @@ class Responses:
             image=image,
             previous_response_id=previous_response_id,
             prompt_cache_retention=prompt_cache_retention,
+            safety_identifier=safety_identifier,
         )
         normalized_tools = normalize_tools(tools)
         normalized_input = (

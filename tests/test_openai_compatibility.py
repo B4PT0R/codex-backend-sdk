@@ -102,3 +102,33 @@ def test_compatibility_baseline_uses_audited_openai_sdk():
         pytest.skip("The current audited openai-python baseline requires Python 3.10+")
     version = tuple(int(part) for part in openai.__version__.split(".")[:3])
     assert version >= (3, 59, 0)
+
+
+@pytest.mark.parametrize("async_surface", [False, True], ids=["sync", "async"])
+def test_compact_handles_safety_identifier_before_transport(monkeypatch, async_surface):
+    import asyncio
+
+    from codex_backend_sdk import AsyncOpenAI, CodexBackendUnsupportedParameterError, OpenAI
+
+    class ReachedTransport(Exception):
+        pass
+
+    def post(path, *, body, **kwargs):
+        assert path == "/responses"
+        assert body["input"][-1] == {"type": "compaction_trigger"}
+        assert "safety_identifier" not in body
+        raise ReachedTransport
+
+    client = AsyncOpenAI(model="test-model") if async_surface else OpenAI(model="test-model")
+    monkeypatch.setattr(client, "_post", post)
+
+    def compact(**kwargs):
+        result = client.responses.compact(input=[], **kwargs)
+        return asyncio.run(result) if async_surface else result
+
+    with pytest.raises(CodexBackendUnsupportedParameterError, match="safety_identifier"):
+        compact(safety_identifier="opaque-id")
+    with pytest.raises(ReachedTransport):
+        compact(safety_identifier=None)
+    with pytest.raises(ReachedTransport):
+        compact()

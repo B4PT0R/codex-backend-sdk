@@ -23,24 +23,24 @@ classifiers = [
 ]
 dependencies = [
     "cryptography>=44",
-    "httpx>=0.27,<1",
+    "httpx>=0.27",
     "pydantic>=2.0",
     "requests>=2.28",
     "websocket-client>=1.8",
-    "websockets>=13,<17",
+    "websockets>=13",
 ]
 
 [project.optional-dependencies]
 openai    = [
     "openai>=3.59.0; python_version >= '3.10'",
-    "openai>=1.0,<3.0; python_version < '3.10'",
+    "openai>=1.0; python_version < '3.10'",
 ]
 dev       = [
     "libcst>=1.4",
     "pytest>=7.0",
     "pytest-asyncio>=0.23",
     "openai>=3.59.0; python_version >= '3.10'",
-    "openai>=1.0,<3.0; python_version < '3.10'",
+    "openai>=1.0; python_version < '3.10'",
 ]
 
 [tool.hatch.build.targets.wheel]

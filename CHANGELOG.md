@@ -2,6 +2,11 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.6.2] - 2026-12-01
+
+- Match the public `responses.compact` signature for `safety_identifier`; reject non-null values explicitly before Codex transport in both clients.
+- Declare dependency minimums without unnecessary upper bounds.
+
 ## [0.6.1] - 2026-11-24
 
 - Audit synchronous and asynchronous signatures against `openai-python` 3.59.0.

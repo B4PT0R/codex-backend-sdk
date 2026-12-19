@@ -393,6 +393,32 @@ The Codex OAuth endpoint accepted WAV and timed images together but rejected
 `video_read` (HTTP 400, Dec 19, 2026). Sampling is explicit: the model sees
 only supplied frames, with optional audio starting at zero. No automatic upload.
 
+### On-demand local video fallback
+
+With `ffmpeg` and `ffprobe` on PATH, register only trusted, stable local
+files (MP4/MOV/WebM/MKV) under opaque IDs. This is a regular function tool,
+not the native `video_read` type. Only requested samples go into the reply.
+
+```python
+from codex_backend_sdk import VideoReader
+
+reader = VideoReader({"clip": "example.mp4"})
+history = [{"role": "user", "content": "Inspect clip and describe the first scene."}]
+for _ in range(5):
+    result = client.responses.create(model="gpt-6.3-astra", input=history, tools=[reader.tool])
+    calls = [item for item in result.output if item["type"] == "function_call"]
+    if not calls:
+        print(result.output_text)
+        break
+    history.extend(result.output)
+    history.extend(reader.respond(call) for call in calls)
+```
+
+The caller controls replay and the overall budget. Each read covers at most
+30 seconds and 32 frames. The model can select audio, images or both, a crop,
+frame rate and maximum image side. For async applications run the blocking
+probe and extraction off the event loop, e.g. `await asyncio.to_thread(reader.respond, call)`.
+
 ### Live audio and video
 
 For `gpt-live-1.2`, add audio and a sending video track **before** creating

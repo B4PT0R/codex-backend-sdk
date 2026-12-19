@@ -19,6 +19,7 @@ Quickstart:
 
 __version__ = "0.7.0"
 
+from .video import VideoReader
 from .oauth import (
     DeviceCode,
     complete_device_code_login,
@@ -107,6 +108,7 @@ from .codex_client import (
 )
 
 __all__ = [
+    "VideoReader",
     "AsyncCodexClient",
     "AsyncOpenAI",
     "AsyncResponseEventStream",

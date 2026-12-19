@@ -4,6 +4,7 @@ All notable changes to this project will be documented in this file.
 
 ## [0.7.0] - 2026-12-19
 
+- Add opt-in `VideoReader` for local, on-demand FFmpeg extraction via a standard function tool.
 - Add inline audio and timestamped image sampling helpers for Astra; document Live H.264 negotiation.
 - Match openai-python 3.74.1 signatures for Responses storage routing and image edit moderation; reject unsupported overrides explicitly.
 

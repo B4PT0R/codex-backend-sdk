@@ -19,6 +19,7 @@ Quickstart:
 
 __version__ = "0.7.0"
 
+from .extensions import AsyncGateway, AsyncRegionalBackend, Gateway, RegionalBackend, engine_timing
 from .video import VideoReader
 from .oauth import (
     DeviceCode,
@@ -108,6 +109,7 @@ from .codex_client import (
 )
 
 __all__ = [
+    "Gateway", "AsyncGateway", "RegionalBackend", "AsyncRegionalBackend", "engine_timing",
     "VideoReader",
     "AsyncCodexClient",
     "AsyncOpenAI",

@@ -31,6 +31,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+cloud = ["protobuf>=4.25", "grpcio>=1.60"]
 openai    = [
     "openai>=3.59.0; python_version >= '3.10'",
     "openai>=1.0; python_version < '3.10'",

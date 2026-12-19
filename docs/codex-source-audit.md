@@ -24,6 +24,40 @@ stream option was probed live here (Astra completed; `x-models-etag` and
   arguments. `harness_v1` adds memento version and model slug headers. Not a
   general ChatGPT memory API; no reads or writes attempted.
 
+### Additional SDK coverage (mocked transports, supersedes earlier exclusions)
+
+Coverage follows backend contracts, independently of downstream application use.
+Supply separate trusted, authenticated HTTPS clients without retries or body logging;
+the SDK does not copy OAuth credentials between providers or follow redirects.
+
+```python
+from codex_backend_sdk import Gateway, RegionalBackend
+
+usage = Gateway(gateway_http).usage()
+regional = RegionalBackend(workspace_http)  # base URL ends in /backend-api
+windows = regional.memento("history.list_windows", arguments, session_id=sid,
+    current_agent_name=agent_name, truncation_policy=policy)
+```
+
+- `Gateway.organization_messages`, `RegionalBackend.share_feedback` (explicit
+  submission only), `exchange_workspace_token` (checks workspace/user claims
+  for consistency, not JWT signature verification; never persists the token).
+  Async equivalents use `AsyncGateway` and `AsyncRegionalBackend`.
+- `memento` covers history list_windows/list_items/read_item/search_contents and
+  notes list_files_by_prefix/read_file/search_contents/append_to_file/write_file.
+  Supply the required argument representation: the header does not encrypt data.
+- `files.upload(..., codex_thread_id=...)` optionally associates a hosted thread.
+  `engine_timing(event, response_id=...)` decodes one matching raw event, not
+  duplicate detection or aggregation across an entire stream.
+- `cloud.thread_rpc(channel, method, payload, timeout=...)` exposes all 16
+  ThreadService routes found in cloud-client as raw protobuf bytes (Attach streams).
+  Use `cloud.THREAD_METHODS` for names. Caller owns schemas, authenticated channel,
+  deadline and retry policy. For the dedicated `fork_thread` / `async_fork_thread`
+  adapter install the `cloud` extra. Check remote state before retrying mutations.
+  `initialize_realtime` / `async_initialize_realtime` only perform the handshake
+  on a negotiated codex-app-server socket expecting the reply as the next frame.
+  No production ingress, permissions or full Cloud lifecycle validated.
+
 ## 2026-11-24 — Codex `0eb98b4617..39f38dcfab`
 
 Reviewed the endpoint and wire-schema diff from the October audit to

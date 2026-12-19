@@ -50,6 +50,7 @@ class AsyncFiles:
         path: str | Path,
         *,
         timeout: Any = _UNSET,
+        codex_thread_id: str | None = None,
         finalize_timeout: float = 30,
         finalize_retry_delay: float = 0.25,
     ) -> UploadedFile:
@@ -67,9 +68,14 @@ class AsyncFiles:
             )
 
         file_name = file_path.name or "file"
+        body = {"file_name": file_name, "file_size": size, "use_case": FILE_USE_CASE}
+        if codex_thread_id is not None:
+            if not codex_thread_id.strip():
+                raise ValueError("Expected a non-empty codex_thread_id")
+            body["codex_thread_id"] = codex_thread_id
         create_payload = await self._client._post_chatgpt(
             "/files",
-            body={"file_name": file_name, "file_size": size, "use_case": FILE_USE_CASE},
+            body=body,
             timeout=timeout,
         )
         file_id = create_payload["file_id"]
@@ -107,6 +113,7 @@ class AsyncFiles:
         file_id: str,
         *,
         timeout: Any,
+        codex_thread_id: str | None = None,
         finalize_timeout: float,
         finalize_retry_delay: float,
     ) -> dict[str, Any]:

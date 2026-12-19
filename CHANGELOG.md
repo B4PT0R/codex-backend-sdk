@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 
 ## [0.7.0] - 2026-12-19
 
+- Add regional history, notes, feedback sharing, workspace token exchange, thread-linked uploads, gateway usage and organization messages, and inference timing.
+- Expose 16 Cloud ThreadService methods as raw protobuf RPCs, a dedicated fork adapter (`cloud` extra), and WebSocket initialization. These contracts were tested with simulated transports.
 - Support Codex summary delivery and expose request IDs and model refresh hints on streams.
 - Add opt-in `VideoReader` for local, on-demand FFmpeg extraction via a standard function tool.
 - Add inline audio and timestamped image sampling helpers for Astra; document Live H.264 negotiation.

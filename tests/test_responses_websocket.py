@@ -178,3 +178,11 @@ def test_responses_websocket_context_manager_closes_once():
         assert connection.closed is False
     assert connection.closed is True
     connection.close()
+
+
+def test_single_model_refresh_hint():
+    socket = FakeSocket()
+    socket.handshake_response = Handshake()
+    socket.handshake_response.headers = {"X-Model-Etag": "row", "X-Oai-Request-ID": "req"}
+    conn = ResponsesWebSocketConnection(socket, url=RESPONSES_WEBSOCKET_URL)
+    assert (conn.model_etag, conn.models_etag, conn.request_id) == ("row", None, "req")

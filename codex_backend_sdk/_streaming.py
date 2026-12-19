@@ -8,10 +8,11 @@ from typing import Any, Callable, Optional
 
 import requests
 
+from ._response_headers import ResponseHeaders
 from ._models import ResponseStreamEvent
 
 
-class ResponseEventStream(Iterator[ResponseStreamEvent]):
+class ResponseEventStream(ResponseHeaders, Iterator[ResponseStreamEvent]):
     """Closeable/context-managed event stream compatible with OpenAI streams."""
 
     def __init__(
@@ -19,6 +20,7 @@ class ResponseEventStream(Iterator[ResponseStreamEvent]):
         on_event: Optional[Callable[[ResponseStreamEvent], None]] = None,
     ) -> None:
         self.response = response
+        self._read_headers(getattr(response, "headers", {}))
         self._on_event = on_event
         self._events = (
             ResponseStreamEvent.model_validate(payload)

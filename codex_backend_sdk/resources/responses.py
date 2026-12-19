@@ -17,6 +17,7 @@ from ._responses_payloads import (
     _usage_from_backend,
     _event_error_message,
     add_prompt_cache_options,
+    add_stream_options,
     collect_response,
     merge_text_format,
     normalize_input_item,
@@ -125,7 +126,6 @@ class Responses:
             prompt_cache_retention=prompt_cache_retention,
             safety_identifier=safety_identifier,
             storage_routing=storage_routing,
-            stream_options=stream_options,
             temperature=temperature,
             top_logprobs=top_logprobs,
             top_p=top_p,
@@ -152,6 +152,7 @@ class Responses:
             tools=tools,
         )
         payload = dict(request.payload)
+        add_stream_options(payload, stream_options)
         add_prompt_cache_options(payload, prompt_cache_options)
         if extra_body:
             payload.update(_jsonable(extra_body))

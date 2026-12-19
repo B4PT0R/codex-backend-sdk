@@ -1,5 +1,29 @@
 # Codex source compatibility audits
 
+## 2026-12-19 — Codex `39f38dcfab..8aedba0c4f`
+
+Compared Rust snapshots, not the packaged Desktop client. Only the Responses
+stream option was probed live here (Astra completed; `x-models-etag` and
+`x-oai-request-id` observed). Acceptance does not prove a change in ordering.
+
+- `codex-api/src/common.rs`: previously missed `sequential_cutoff` now supported.
+  `responses_headers.rs` and `http-client/src/header_map.rs`: expose per-model
+  refresh hints and preferred request ID on HTTP streams and WS handshakes.
+- `backend-client/src/client.rs`: voice discovery is already available via
+  `client.chatgpt.voice.voices(voice_mode="wingman", spoken_language="fr")`;
+  account voice PATCH exists. Do not silently share reports via the regional
+  `POST /wham/feedback/share` route (workspace routing and redirect restrictions).
+- `codex-api/src/endpoint/realtime_call.rs`: pass `initial_items` in session;
+  the SDK already forwards the session. Search MCP context is connector-specific.
+  Upload header refactoring does not change the file payload. Keep image quality
+  compatibility; removal from one Rust type does not establish backend rejection.
+- Gateway `/v1/usage/me` and `/v1/organization-messages` require a separate
+  provider origin and credentials. Cloud fork/realtime RPCs are not HTTP JSON routes.
+- `ext/history-notes/src/backend.rs`: `alpha/{history,notes}/v2/<operation>`
+  expects session and agent context, model-dependent truncation and encrypted
+  arguments. `harness_v1` adds memento version and model slug headers. Not a
+  general ChatGPT memory API; no reads or writes attempted.
+
 ## 2026-11-24 — Codex `0eb98b4617..39f38dcfab`
 
 Reviewed the endpoint and wire-schema diff from the October audit to

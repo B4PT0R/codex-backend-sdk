@@ -558,3 +558,28 @@ def test_astra_sampled_video_and_audio():
         {"type": "input_text", "text": "Audio starting at 0 s:"}, audio,
     ]
     assert not body["tools"]
+
+
+def test_codex_summary_delivery():
+    client = FakeClient()
+    options = {"reasoning_summary_delivery": "sequential_cutoff"}
+    for method in (client.responses.create, client.responses.parse):
+        method(input="Hello", stream_options=options)
+        assert client.posts[-1][1]["stream_options"] == options
+        with pytest.raises(CodexBackendUnsupportedParameterError, match="stream_options"):
+            method(input="Hello", stream_options={**options, "include_usage": True})
+    assert len(client.posts) == 2
+
+
+def test_codex_stream_headers():
+    from codex_backend_sdk._streaming import ResponseEventStream
+    from codex_backend_sdk._async_streaming import AsyncResponseEventStream
+
+    for stream in (ResponseEventStream, AsyncResponseEventStream):
+        response = FakeSSE([])
+        response.headers = {"X-Model-Etag": "row", "x-request-id": "", "x-oai-request-id": "secondary"}
+        item = stream(response)
+        assert (item.model_etag, item.models_etag, item.request_id) == ("row", None, "secondary")
+        response.headers.update({"x-models-etag": "catalog", "X-Request-ID": "primary"})
+        item = stream(response)
+        assert (item.model_etag, item.models_etag, item.request_id) == (None, "catalog", "primary")

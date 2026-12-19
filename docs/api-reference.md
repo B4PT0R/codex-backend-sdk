@@ -128,11 +128,16 @@ affinity. An explicit `session-id` in `extra_headers` takes precedence
 (case-insensitively). This preserves routing identity; it does not guarantee a
 cache hit. WebSocket callers supply session headers at connection time.
 
+`create` and `parse` support `stream_options={"reasoning_summary_delivery": "sequential_cutoff"}`.
+Other stream options are rejected. SSE streams and WebSocket connections expose
+`request_id`, `models_etag` (catalog) and `model_etag` (single model, only when
+no catalog hint is present). WebSocket values describe the handshake, not each turn.
+
 The OpenAI-compatible signature also accepts the following names so it can
 reject them clearly: `background`, `background_options`, `context_management`, `conversation`,
 `max_output_tokens`, `max_tool_calls`, `metadata`, `previous_response_id`,
-`prompt`, `prompt_cache_retention`, `safety_identifier`, `stream_options`,
-`temperature`, `top_logprobs`, `top_p`, `truncation`, `user`, and `extra_body`.
+`prompt`, `prompt_cache_retention`, `safety_identifier`,
+`temperature`, `top_logprobs`, `top_p`, `truncation`, and `user`.
 Supplying one raises `CodexBackendUnsupportedParameterError`. `store` may only
 be false.
 

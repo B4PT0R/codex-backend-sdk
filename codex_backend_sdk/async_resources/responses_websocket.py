@@ -7,6 +7,8 @@ from collections.abc import AsyncIterator, Mapping
 import json
 from typing import Any
 
+from .._response_headers import ResponseHeaders
+
 from ..resources.responses_websocket import (
     RESPONSES_WEBSOCKET_URL,
     ResponsesWebSocketError,
@@ -17,7 +19,7 @@ from ..resources.responses_websocket import (
 )
 
 
-class AsyncResponsesWebSocketConnection:
+class AsyncResponsesWebSocketConnection(ResponseHeaders):
     """One sequential, reusable async Responses WebSocket connection."""
 
     def __init__(self, socket: Any, *, url: str) -> None:
@@ -31,7 +33,7 @@ class AsyncResponsesWebSocketConnection:
         self.closed = False
         headers = _handshake_headers(socket)
         self.reasoning_included = "x-reasoning-included" in headers
-        self.models_etag = headers.get("x-models-etag")
+        self._read_headers(headers)
         self.server_model = headers.get("openai-model")
         self.turn_state = headers.get("x-codex-turn-state")
         self.max_message_bytes = _max_message_bytes(headers)

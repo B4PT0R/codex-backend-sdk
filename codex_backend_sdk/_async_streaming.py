@@ -7,11 +7,12 @@ from typing import Any, Optional
 
 import httpx
 
+from ._response_headers import ResponseHeaders
 from ._models import ResponseStreamEvent
 from ._streaming import loads_sse_data
 
 
-class AsyncResponseEventStream(AsyncIterator[ResponseStreamEvent]):
+class AsyncResponseEventStream(ResponseHeaders, AsyncIterator[ResponseStreamEvent]):
     """Closeable async Responses event stream."""
 
     def __init__(
@@ -21,6 +22,7 @@ class AsyncResponseEventStream(AsyncIterator[ResponseStreamEvent]):
         on_event: Optional[Callable[[ResponseStreamEvent], Any]] = None,
     ) -> None:
         self.response = response
+        self._read_headers(getattr(response, "headers", {}))
         self._on_event = on_event
         self._events = _iter_response_events(response)
 

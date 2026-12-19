@@ -187,6 +187,17 @@ def normalize_tools(tools: Any) -> list[dict[str, Any]]:
     return [_as_dict(tool) for tool in tools]
 
 
+def add_stream_options(payload: dict[str, Any], options: Any) -> None:
+    if not _is_given(options) or options is None:
+        return
+    options = _jsonable(options)
+    if options != {"reasoning_summary_delivery": "sequential_cutoff"}:
+        raise CodexBackendUnsupportedParameterError(
+            "Codex stream_options only supports reasoning_summary_delivery='sequential_cutoff'."
+        )
+    payload["stream_options"] = options
+
+
 def add_prompt_cache_options(payload: dict[str, Any], options: Any) -> None:
     if not _is_given(options) or options is None:
         return

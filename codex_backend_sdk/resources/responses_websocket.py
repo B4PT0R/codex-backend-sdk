@@ -7,6 +7,8 @@ import json
 import threading
 from typing import Any, TYPE_CHECKING
 
+from .._response_headers import ResponseHeaders
+
 if TYPE_CHECKING:
     from .._client import CodexClient
 
@@ -31,7 +33,7 @@ class ResponsesWebSocketError(RuntimeError):
         self.event = event
 
 
-class ResponsesWebSocketConnection:
+class ResponsesWebSocketConnection(ResponseHeaders):
     """One sequential, reusable Responses WebSocket connection."""
 
     def __init__(self, socket: Any, *, url: str) -> None:
@@ -45,7 +47,7 @@ class ResponsesWebSocketConnection:
         self.closed = False
         headers = _handshake_headers(socket)
         self.reasoning_included = "x-reasoning-included" in headers
-        self.models_etag = headers.get("x-models-etag")
+        self._read_headers(headers)
         self.server_model = headers.get("openai-model")
         self.turn_state = headers.get("x-codex-turn-state")
         self.max_message_bytes = _max_message_bytes(headers)

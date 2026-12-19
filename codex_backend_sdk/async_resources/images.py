@@ -118,6 +118,7 @@ class AsyncImages:
         input_fidelity: Any = _UNSET,
         markup: Any = _UNSET,
         mask: Any = _UNSET,
+        moderation: Any = _UNSET,
         model: Any = _UNSET,
         n: Any = _UNSET,
         output_compression: Any = _UNSET,
@@ -157,6 +158,10 @@ class AsyncImages:
             markup=markup,
             svg=svg,
         )
+        if _is_given(moderation) and moderation not in {None, "auto"}:
+            raise CodexBackendUnsupportedParameterError(
+                "The Codex image backend does not expose configurable moderation."
+            )
         if _is_given(input_fidelity) and input_fidelity not in {None, "high"}:
             raise CodexBackendUnsupportedParameterError(
                 "`gpt-image-2` always processes Codex image inputs at high fidelity."

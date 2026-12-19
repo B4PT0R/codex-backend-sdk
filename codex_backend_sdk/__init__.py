@@ -17,7 +17,7 @@ Quickstart:
     print(response.output_text)
 """
 
-__version__ = "0.6.2"
+__version__ = "0.7.0"
 
 from .oauth import (
     DeviceCode,
@@ -99,6 +99,10 @@ from .codex_client import (
     Transcription,
     UploadedFile,
     image_url,
+    audio_b64,
+    audio_bytes,
+    audio_url,
+    sampled_video,
     image_b64,
 )
 
@@ -168,6 +172,10 @@ __all__ = [
     "ServiceTier",
     "Verbosity",
     "image_url",
+    "audio_b64",
+    "audio_bytes",
+    "audio_url",
+    "sampled_video",
     "image_b64",
     "run_oauth_flow",
     "refresh_access_token",

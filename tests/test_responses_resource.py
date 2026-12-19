@@ -540,3 +540,21 @@ def test_responses_access_programs_is_explicitly_unsupported(method, value):
     else:
         call(input="hello", access_programs=None)
         assert "access_programs" not in client.posts[0][1]
+
+
+def test_astra_sampled_video_and_audio():
+    from codex_backend_sdk import audio_bytes, sampled_video
+
+    client = FakeClient()
+    audio = audio_bytes(b"test")
+    parts = sampled_video([(0, "first"), (0.25, "second")], audio=audio)
+    client.responses.create(model="gpt-6.3-astra", input=[{"role": "user", "content": parts}])
+    body = client.posts[0][1]
+    assert body["input"][0]["content"] == [
+        {"type": "input_text", "text": "Frame at 0 s:"},
+        {"type": "input_image", "image_url": "first"},
+        {"type": "input_text", "text": "Frame at 0.25 s:"},
+        {"type": "input_image", "image_url": "second"},
+        {"type": "input_text", "text": "Audio starting at 0 s:"}, audio,
+    ]
+    assert not body["tools"]

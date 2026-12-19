@@ -46,6 +46,7 @@ from ._models import (
     UploadedFile,
     Verbosity,
 )
+from .media import audio_b64, audio_bytes, audio_url, sampled_video
 from ._utils import CodexBackendUnsupportedParameterError, image_b64, image_url
 
 __all__ = [
@@ -90,6 +91,10 @@ __all__ = [
     "Transcription",
     "UploadedFile",
     "Verbosity",
+    "audio_b64",
+    "audio_bytes",
+    "audio_url",
+    "sampled_video",
     "image_b64",
     "image_url",
 ]

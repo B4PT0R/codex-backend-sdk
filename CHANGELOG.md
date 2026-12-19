@@ -2,6 +2,11 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.7.0] - 2026-12-19
+
+- Add inline audio and timestamped image sampling helpers for Astra; document Live H.264 negotiation.
+- Match openai-python 3.74.1 signatures for Responses storage routing and image edit moderation; reject unsupported overrides explicitly.
+
 ## [0.6.2] - 2026-12-01
 
 - Match the public `responses.compact` signature for `safety_identifier`; reject non-null values explicitly before Codex transport in both clients.

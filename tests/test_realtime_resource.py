@@ -313,3 +313,12 @@ def test_primary_socket_rejects_other_intents_and_missing_oauth():
     with pytest.raises(RuntimeError, match="ChatGPT OAuth"):
         with client.realtime.connect(intent="transcription"):
             pass
+
+
+def test_live_forwards_initial_av_offer_intact():
+    client = FakeRealtimeClient()
+    sdp = ("v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\n"
+           "m=video 9 UDP/TLS/RTP/SAVPF 108\r\na=rtpmap:108 H264/90000\r\na=sendonly\r\n")
+    session = {"model": "gpt-live-1.2"}
+    client.live.create(session=session, transport={"type": "webrtc", "sdp": sdp})
+    assert client.raw_posts[0][1]["body"] == {"session": session, "sdp": sdp}

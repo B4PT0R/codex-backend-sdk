@@ -368,6 +368,46 @@ edited = client.images.edit(
 )
 ```
 
+### Astra audio and sampled video
+
+```python
+from pathlib import Path
+from codex_backend_sdk import audio_bytes, sampled_video
+
+sound = audio_bytes(Path("clip.wav").read_bytes())
+# For audio alone, use content=["Describe this sound", sound].
+# frames contains (seconds, image data URL) pairs supplied by the caller.
+parts = sampled_video(frames, audio=sound)
+response = client.responses.create(
+    model="gpt-6.3-astra",
+    input=[{"role": "user", "content": ["Describe the scene", *parts]}],
+)
+```
+
+`audio_b64` accepts encoded text; `audio_url` takes an inline data URL, not a
+remote link. Limit clips to 20 minutes and data URLs to 50 MiB. For mono
+signed 16-bit little-endian PCM pass `audio_bytes(raw, "audio/pcm", sample_rate=24000)`
+with the actual rate (8000–48000 Hz). The SDK does not decode media.
+
+The Codex OAuth endpoint accepted WAV and timed images together but rejected
+`video_read` (HTTP 400, Dec 19, 2026). Sampling is explicit: the model sees
+only supplied frames, with optional audio starting at zero. No automatic upload.
+
+### Live audio and video
+
+For `gpt-live-1.2`, add audio and a sending video track **before** creating
+the first WebRTC offer. Enable H.264. Send the original offer to the SDK:
+
+```python
+answer = client.live.create(session={"model": "gpt-live-1.2"},
+                            transport={"type": "webrtc", "sdp": offer_sdp})
+answer_sdp = answer.transport.sdp
+```
+
+Apply the answer on the same peer. The peer owns capture, track lifetime and
+RTP; the sideband is not a video channel. A synthetic Chromium probe negotiated
+H.264 and sent both tracks through Codex OAuth on Dec 19, 2026.
+
 ## Codex workflows
 
 ### Structured web search
